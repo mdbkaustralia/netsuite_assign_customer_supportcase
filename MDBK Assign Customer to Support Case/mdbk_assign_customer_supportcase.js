@@ -6,22 +6,26 @@ define(['N/log', 'N/query', 'N/record', 'N/runtime'], function(log, query, recor
 
     function getInputData() {
         // Get the anonymous customer ID from the script parameter
-        var anonymousCustomerId = runtime.getCurrentScript().getParameter({name: 'custscript_anonymous_customer_id'});
+        const anonymousCustomerId = runtime.getCurrentScript().getParameter({name: 'custscript_mdbk_actsc_anonymous'});
+        const joinSql = runtime.getCurrentScript().getParameter({name: 'custscript_mdbk_actsc_join_sql'});
         if(!anonymousCustomerId || anonymousCustomerId == '') {
             log.error({title: 'getInputData Error', details: 'Anonymous Customer ID is not set'});
             return;
         }
+        if(!joinSql || joinSql == '') {
+            log.error({title: 'getInputData Error', details: 'Join SQL is not set. Default value is: "Customer ON ((Customer.email = supportCase.email AND supportCase.email IS NOT NULL AND Customer.email IS NOT NULL))"'});
+            return;
+        }
 
         // Create a SQL select for support cases where the company is the anonymous customer
-        var sql = `SELECT
+        const sql = `SELECT
             supportCase.id AS id,
             supportCase.email AS email,
             Customer.id AS customer_id
         FROM
             supportCase
-        INNER JOIN Customer ON (Customer.email = supportCase.email)
-        WHERE supportCase.company = ` + anonymousCustomerId + `
-        AND supportCase.email IS NOT NULL`;
+        INNER JOIN ${joinSql} 
+        WHERE supportCase.company = ${anonymousCustomerId}`;
         log.debug({title: 'getInputData SQL', details: sql});
 
         // Execute the SQL query
@@ -53,7 +57,8 @@ define(['N/log', 'N/query', 'N/record', 'N/runtime'], function(log, query, recor
                 type: record.Type.SUPPORT_CASE,
                 id: case_id,
                 values: {
-                    company: customer_id
+                    company: customer_id,
+                    emailform: false
                 },
                 options: {
                     enableSourcing: false,
